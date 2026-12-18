@@ -5,8 +5,12 @@ Updated take on the classic Termux-OS idea — backup-first and fully removable.
 
 ## Features
 
-- **Zsh theme** — clean prompt, history, completion, autosuggestions +
-  syntax highlighting (installed if available, sourced only if present)
+- **Zsh theme** — clean prompt, history, completion, and
+  **history autosuggestions**: start typing a command you used before and
+  the rest appears in grey — press Right arrow to accept it. Plugins
+  (zsh-autosuggestions + zsh-syntax-highlighting) are cloned from the
+  official zsh-users repos into `~/.eiz-style/plugins/`.
+  Bash gets Up-arrow history search, Fish autosuggestion is built in.
 - **Fish theme** and **Bash theme**
 - **Colour themes** — Default (Gunmetal Neon), Dracula, Nord, Monokai,
   Solarized Dark

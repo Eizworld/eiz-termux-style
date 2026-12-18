@@ -5,7 +5,7 @@
 #        [--shell zsh|bash|fish] [--extra-keys] [--restore] [--remove]
 set -u
 
-VERSION="1.0"
+VERSION="1.1"
 APP="Eiz Termux Style"
 PREFIX_DIR="${PREFIX:-/data/data/com.termux/files/usr}"
 TERMUX_DIR="$HOME/.termux"
@@ -159,11 +159,33 @@ fi
 EOF
 }
 
+ensure_zsh_plugins() {
+  # History autosuggestions + syntax highlighting, from the official
+  # zsh-users repos. Cloned into ~/.eiz-style/plugins (no Oh My Zsh needed).
+  if [ "${EIZ_NO_INSTALL:-0}" = "1" ]; then
+    warn "Skipping plugin download (EIZ_NO_INSTALL=1)"
+    return 0
+  fi
+  install_pkg git || { warn "git install failed; autosuggestions skipped."; return 0; }
+  local name dir
+  mkdir -p "$STATE_DIR/plugins"
+  for name in zsh-autosuggestions zsh-syntax-highlighting; do
+    dir="$STATE_DIR/plugins/$name"
+    if [ -d "$dir/.git" ]; then
+      git -C "$dir" pull --ff-only >/dev/null 2>&1 || true
+      ok "Plugin updated: $name"
+    elif git clone --depth 1 "https://github.com/zsh-users/$name" "$dir" >/dev/null 2>&1; then
+      ok "Plugin installed: $name"
+    else
+      warn "Could not download $name (check internet). Theme still works without it."
+    fi
+  done
+}
+
 apply_zsh() {
   backup_configs
   install_pkg zsh || return 1
-  # Optional plugins: only sourced below if the files actually exist.
-  install_pkg zsh-autosuggestions zsh-syntax-highlighting >/dev/null 2>&1 || true
+  ensure_zsh_plugins
   local block; block="$(mktemp)"
   {
     banner_snippet
@@ -180,10 +202,14 @@ RPROMPT='%F{240}%*%f'
 alias ll='ls -la' la='ls -A' l='ls -CF'
 alias ..='cd ..' ...='cd ../..'
 alias cls='clear' update='pkg update && pkg upgrade'
-[ -f "$PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && \
-  source "$PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-[ -f "$PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && \
-  source "$PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+# Autosuggestion: type a command you used before, the rest appears in grey.
+# Press Right arrow (or End) to accept it.
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=240'
+[ -f "$HOME/.eiz-style/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && \
+  source "$HOME/.eiz-style/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+[ -f "$HOME/.eiz-style/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && \
+  source "$HOME/.eiz-style/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 EOF
   } > "$block"
   set_rc_block "$HOME/.zshrc" "$block"
@@ -207,6 +233,11 @@ PS1='\[\e[36m\]\u@termux\[\e[0m\] \[\e[34m\]\w\[\e[0m\] \[\e[32m\]❯\[\e[0m\] '
 alias ll='ls -la' la='ls -A' l='ls -CF'
 alias ..='cd ..' ...='cd ../..'
 alias cls='clear' update='pkg update && pkg upgrade'
+# Type the start of an old command, press Up: matching history is suggested.
+if [[ $- == *i* ]]; then
+  bind '"\e[A": history-search-backward'
+  bind '"\e[B": history-search-forward'
+fi
 EOF
   } > "$block"
   set_rc_block "$HOME/.bashrc" "$block"
@@ -221,6 +252,9 @@ apply_fish() {
   local block; block="$(mktemp)"
   cat > "$block" <<'EOF'
 # Eiz Fish theme
+# Fish autosuggestion is built in: old commands appear in grey as you
+# type, press Right arrow to accept.
+set -g fish_autosuggestion_enabled 1
 if test -f $HOME/.eiz-style/banner.txt
     set_color cyan; cat $HOME/.eiz-style/banner.txt; set_color normal
 end
