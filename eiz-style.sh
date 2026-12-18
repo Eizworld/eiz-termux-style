@@ -5,7 +5,7 @@
 #        [--shell zsh|bash|fish] [--extra-keys] [--restore] [--remove]
 set -u
 
-VERSION="1.1"
+VERSION="1.2"
 APP="Eiz Termux Style"
 PREFIX_DIR="${PREFIX:-/data/data/com.termux/files/usr}"
 TERMUX_DIR="$HOME/.termux"
@@ -218,10 +218,40 @@ EOF
   maybe_chsh zsh
 }
 
+ensure_blesh() {
+  # ble.sh: grey history autosuggestions + syntax highlighting for Bash.
+  # Official nightly tarball, installed to ~/.local/share/blesh.
+  if [ -f "$HOME/.local/share/blesh/ble.sh" ]; then
+    ok "ble.sh already installed"
+    return 0
+  fi
+  if [ "${EIZ_NO_INSTALL:-0}" = "1" ]; then
+    warn "Skipping ble.sh download (EIZ_NO_INSTALL=1)"
+    return 0
+  fi
+  install_pkg curl tar xz-utils >/dev/null 2>&1 || true
+  local tmp; tmp="$(mktemp -d)"
+  if curl -fsL "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly.tar.xz" -o "$tmp/ble.tar.xz" \
+     && tar -xJf "$tmp/ble.tar.xz" -C "$tmp" \
+     && bash "$tmp/ble-nightly/ble.sh" --install "$HOME/.local/share" >/dev/null 2>&1 \
+     && [ -f "$HOME/.local/share/blesh/ble.sh" ]; then
+    ok "ble.sh installed (Bash autosuggestions)"
+  else
+    warn "Could not download ble.sh (check internet). Bash theme still works without it."
+  fi
+  rm -rf "$tmp"
+}
+
 apply_bash() {
   backup_configs
+  ensure_blesh
   local block; block="$(mktemp)"
   {
+    cat <<'EOF'
+# ble.sh autosuggestions: load early, attach at the end of this block.
+[[ $- == *i* && -f "$HOME/.local/share/blesh/ble.sh" ]] && \
+  source "$HOME/.local/share/blesh/ble.sh" --attach=none
+EOF
     banner_snippet
     lock_snippet
     cat <<'EOF'
@@ -233,11 +263,13 @@ PS1='\[\e[36m\]\u@termux\[\e[0m\] \[\e[34m\]\w\[\e[0m\] \[\e[32m\]❯\[\e[0m\] '
 alias ll='ls -la' la='ls -A' l='ls -CF'
 alias ..='cd ..' ...='cd ../..'
 alias cls='clear' update='pkg update && pkg upgrade'
-# Type the start of an old command, press Up: matching history is suggested.
-if [[ $- == *i* ]]; then
+# Without ble.sh: type the start of an old command, press Up to search.
+if [[ $- == *i* && -z "${BLE_VERSION-}" ]]; then
   bind '"\e[A": history-search-backward'
   bind '"\e[B": history-search-forward'
 fi
+# Grey suggestion from history appears as you type; Right arrow accepts.
+[[ ! ${BLE_VERSION-} ]] || ble-attach
 EOF
   } > "$block"
   set_rc_block "$HOME/.bashrc" "$block"

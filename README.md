@@ -10,7 +10,9 @@ Updated take on the classic Termux-OS idea — backup-first and fully removable.
   the rest appears in grey — press Right arrow to accept it. Plugins
   (zsh-autosuggestions + zsh-syntax-highlighting) are cloned from the
   official zsh-users repos into `~/.eiz-style/plugins/`.
-  Bash gets Up-arrow history search, Fish autosuggestion is built in.
+  Bash gets the same grey autosuggestions via
+  [ble.sh](https://github.com/akinomyoga/ble.sh) (official nightly build,
+  installed to `~/.local/share/blesh`), Fish autosuggestion is built in.
 - **Fish theme** and **Bash theme**
 - **Colour themes** — Default (Gunmetal Neon), Dracula, Nord, Monokai,
   Solarized Dark
